@@ -4,12 +4,14 @@ import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
@@ -17,6 +19,7 @@ import org.bukkit.util.Vector;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,9 +27,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Scripted NPCs built on Mannequin entities. Each NPC has a skin, a list of
- * waypoints it can walk, and can say lines in chat. Records are saved to
- * plugins/AshfallCore/npcs.yml so they survive restarts.
+ * Scripted NPCs built on Mannequin entities. Each NPC record has a skin and a
+ * list of waypoints. Spawning can place a group of copies that walk together
+ * in a small formation. Records are saved to plugins/AshfallCore/npcs.yml.
  */
 public final class NpcManager {
 
@@ -36,23 +39,30 @@ public final class NpcManager {
     /** How close an NPC must be to a waypoint before it counts as reached. */
     private static final double REACH_DISTANCE = 0.3;
     private static final double SAY_RANGE = 30.0;
+    /** Gap between NPCs in a group formation. */
+    private static final double FORMATION_SPACING = 1.2;
+    private static final int FORMATION_COLUMNS = 3;
+    /** Largest group that /npc spawn will create at once. */
+    public static final int MAX_GROUP = 20;
 
     private final JavaPlugin plugin;
     private final File file;
+    private final NamespacedKey scriptKey;
     private final Map<String, ScriptNpc> npcs = new LinkedHashMap<>();
     private final Map<String, BukkitTask> walks = new HashMap<>();
 
     public NpcManager(JavaPlugin plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "npcs.yml");
+        this.scriptKey = new NamespacedKey(plugin, "script_npc");
     }
 
-    /** One saved NPC record. The entity itself is spawned on demand. */
+    /** One saved NPC record. Its spawned copies are tracked by UUID. */
     public static final class ScriptNpc {
         final String id;
         final String skin;
         final List<Location> waypoints = new ArrayList<>();
-        UUID entityId;
+        final List<UUID> entityIds = new ArrayList<>();
 
         ScriptNpc(String id, String skin) {
             this.id = id;
@@ -63,6 +73,7 @@ public final class NpcManager {
     // ----- persistence -----
 
     public void load() {
+        removeOrphans();
         if (!file.exists()) {
             return;
         }
@@ -108,20 +119,27 @@ public final class NpcManager {
         }
         walks.clear();
         for (ScriptNpc npc : npcs.values()) {
-            Mannequin m = find(npc);
-            if (m != null) {
-                m.remove();
-            }
-            npc.entityId = null;
+            despawn(npc);
         }
         save();
+    }
+
+    /** Removes script NPCs left behind by a crash or restart in chunks that are loaded. */
+    private void removeOrphans() {
+        for (World world : Bukkit.getWorlds()) {
+            for (Mannequin m : world.getEntitiesByClass(Mannequin.class)) {
+                if (m.getPersistentDataContainer().has(scriptKey, PersistentDataType.BYTE)) {
+                    m.remove();
+                }
+            }
+        }
     }
 
     // ----- commands -----
 
     /**
      * /npc create <id> <skin>
-     * /npc spawn <id>
+     * /npc spawn <id> [count]
      * /npc addpoint <id>
      * /npc walk <id>
      * /npc stop <id>
@@ -150,21 +168,39 @@ public final class NpcManager {
                 sender.sendMessage("Created NPC " + args[1] + " with skin " + args[2] + ".");
             }
             case "spawn" -> {
-                if (args.length != 2) return usage(sender);
+                if (args.length < 2 || args.length > 3) return usage(sender);
                 ScriptNpc npc = npcs.get(args[1]);
                 if (npc == null) return notFound(sender, args[1]);
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage("Only players can spawn an NPC.");
+
+                int count = 1;
+                if (args.length == 3) {
+                    try {
+                        count = Integer.parseInt(args[2]);
+                    } catch (NumberFormatException e) {
+                        sender.sendMessage("The count must be a whole number.");
+                        return true;
+                    }
+                    if (count < 1 || count > MAX_GROUP) {
+                        sender.sendMessage("The count must be between 1 and " + MAX_GROUP + ".");
+                        return true;
+                    }
+                }
+
+                Location at;
+                if (!npc.waypoints.isEmpty()) {
+                    at = npc.waypoints.get(0).clone();
+                } else if (sender instanceof Player player) {
+                    at = player.getLocation();
+                    npc.waypoints.add(at.clone());
+                    save();
+                } else {
+                    sender.sendMessage("Add a waypoint first, or run this in-game.");
                     return true;
                 }
-                Location at = npc.waypoints.isEmpty() ? player.getLocation() : npc.waypoints.get(0);
-                if (npc.waypoints.isEmpty()) {
-                    npc.waypoints.add(player.getLocation());
-                    save();
-                }
+
                 despawn(npc);
-                spawn(npc, at);
-                sender.sendMessage("Spawned " + npc.id + ".");
+                spawnGroup(npc, at, count);
+                sender.sendMessage("Spawned " + count + " " + npc.id + ".");
             }
             case "addpoint" -> {
                 if (args.length != 2) return usage(sender);
@@ -199,7 +235,7 @@ public final class NpcManager {
                 if (args.length < 3) return usage(sender);
                 ScriptNpc npc = npcs.get(args[1]);
                 if (npc == null) return notFound(sender, args[1]);
-                String text = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
+                String text = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
                 say(npc, text);
             }
             case "remove" -> {
@@ -218,10 +254,9 @@ public final class NpcManager {
                     return true;
                 }
                 for (ScriptNpc npc : npcs.values()) {
-                    boolean spawned = find(npc) != null;
                     sender.sendMessage(npc.id + " (skin " + npc.skin + ", "
                             + npc.waypoints.size() + " waypoint(s), "
-                            + (spawned ? "spawned" : "not spawned") + ")");
+                            + findAll(npc).size() + " spawned)");
                 }
             }
             default -> {
@@ -231,69 +266,89 @@ public final class NpcManager {
         return true;
     }
 
+    /** NPC ids in creation order, for menus. */
+    public List<String> ids() {
+        return new ArrayList<>(npcs.keySet());
+    }
+
     // ----- actions -----
 
-    private void spawn(ScriptNpc npc, Location at) {
-        World world = at.getWorld();
-        Mannequin m = world.spawn(at, Mannequin.class);
-        m.setProfile(ResolvableProfile.resolvableProfile().name(npc.skin).build());
-        m.setImmovable(true);
-        npc.entityId = m.getUniqueId();
+    private void spawnGroup(ScriptNpc npc, Location at, int count) {
+        for (int i = 0; i < count; i++) {
+            Location spot = at.clone().add(formationOffset(i));
+            Mannequin m = spot.getWorld().spawn(spot, Mannequin.class);
+            m.setProfile(ResolvableProfile.resolvableProfile().name(npc.skin).build());
+            m.setImmovable(true);
+            m.getPersistentDataContainer().set(scriptKey, PersistentDataType.BYTE, (byte) 1);
+            npc.entityIds.add(m.getUniqueId());
+        }
+    }
+
+    /** Puts group members in a grid around the spawn point so they don't overlap. */
+    private Vector formationOffset(int index) {
+        double x = (index % FORMATION_COLUMNS) * FORMATION_SPACING;
+        double z = (index / FORMATION_COLUMNS) * FORMATION_SPACING;
+        return new Vector(x, 0, z);
     }
 
     private void despawn(ScriptNpc npc) {
-        Mannequin m = find(npc);
-        if (m != null) {
+        for (Mannequin m : findAll(npc)) {
             m.remove();
         }
-        npc.entityId = null;
+        npc.entityIds.clear();
     }
 
-    private Mannequin find(ScriptNpc npc) {
-        if (npc.entityId == null) {
-            return null;
+    private List<Mannequin> findAll(ScriptNpc npc) {
+        List<Mannequin> result = new ArrayList<>();
+        for (UUID id : npc.entityIds) {
+            Entity entity = Bukkit.getEntity(id);
+            if (entity instanceof Mannequin m && !m.isDead()) {
+                result.add(m);
+            }
         }
-        Entity entity = Bukkit.getEntity(npc.entityId);
-        if (entity instanceof Mannequin m && !m.isDead()) {
-            return m;
-        }
-        return null;
+        return result;
     }
 
     private boolean walk(ScriptNpc npc) {
-        Mannequin m = find(npc);
-        if (m == null || npc.waypoints.isEmpty()) {
+        if (findAll(npc).isEmpty() || npc.waypoints.isEmpty()) {
             return false;
         }
         stopWalk(npc.id);
 
         int[] index = {0};
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            Mannequin entity = find(npc);
-            if (entity == null) {
+            List<Mannequin> group = findAll(npc);
+            if (group.isEmpty()) {
                 stopWalk(npc.id);
                 return;
             }
-            Location target = npc.waypoints.get(index[0]);
-            Location current = entity.getLocation();
-            if (!current.getWorld().equals(target.getWorld())) {
-                stopWalk(npc.id);
-                return;
+            Location waypoint = npc.waypoints.get(index[0]);
+            boolean allArrived = true;
+
+            for (int i = 0; i < group.size(); i++) {
+                Mannequin entity = group.get(i);
+                Location target = waypoint.clone().add(formationOffset(i));
+                Location current = entity.getLocation();
+                if (!current.getWorld().equals(target.getWorld())) {
+                    continue;
+                }
+                double distance = current.distance(target);
+                if (distance <= REACH_DISTANCE) {
+                    continue;
+                }
+                allArrived = false;
+                Vector direction = target.toVector().subtract(current.toVector()).normalize();
+                Location next = current.clone().add(direction.clone().multiply(Math.min(STEP, distance)));
+                next.setDirection(direction);
+                entity.teleport(next);
             }
 
-            double distance = current.distance(target);
-            if (distance <= REACH_DISTANCE) {
+            if (allArrived) {
                 index[0]++;
                 if (index[0] >= npc.waypoints.size()) {
                     stopWalk(npc.id);
                 }
-                return;
             }
-
-            Vector direction = target.toVector().subtract(current.toVector()).normalize();
-            Location next = current.clone().add(direction.clone().multiply(Math.min(STEP, distance)));
-            next.setDirection(direction);
-            entity.teleport(next);
         }, 0L, WALK_PERIOD_TICKS);
 
         walks.put(npc.id, task);
@@ -308,8 +363,10 @@ public final class NpcManager {
     }
 
     private void say(ScriptNpc npc, String text) {
-        Mannequin m = find(npc);
-        Location origin = m != null ? m.getLocation() : (npc.waypoints.isEmpty() ? null : npc.waypoints.get(0));
+        List<Mannequin> group = findAll(npc);
+        Location origin = !group.isEmpty()
+                ? group.get(0).getLocation()
+                : (npc.waypoints.isEmpty() ? null : npc.waypoints.get(0));
         String line = ChatColor.YELLOW + "<" + npc.id + "> " + ChatColor.WHITE + text;
 
         if (origin == null) {
@@ -331,7 +388,7 @@ public final class NpcManager {
     }
 
     private boolean usage(CommandSender sender) {
-        sender.sendMessage("Usage: /npc create <id> <skin> | spawn <id> | addpoint <id> | walk <id> | stop <id> | say <id> <message> | remove <id> | list");
+        sender.sendMessage("Usage: /npc create <id> <skin> | spawn <id> [count] | addpoint <id> | walk <id> | stop <id> | say <id> <message> | remove <id> | list");
         return true;
     }
 

@@ -25,7 +25,7 @@ commands:
     description: Create, spawn, walk and talk with script NPCs.
     usage: |
       /npc create <id> <skin>
-      /npc spawn <id>
+      /npc spawn <id> [count]
       /npc addpoint <id>
       /npc walk <id>
       /npc stop <id>
@@ -48,6 +48,11 @@ commands:
       /duel end
     permission: ashfall.duel
     permission-message: You need ashfall.duel to do that.
+  ash:
+    description: Open the Ashfall control panel.
+    usage: /ash [menu]
+    permission: ashfall.scene
+    permission-message: You need ashfall.scene to do that.
   cue:
     description: Play a timed cue file of server commands for a scene.
     usage: |

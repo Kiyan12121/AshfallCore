@@ -31,6 +31,7 @@ public final class AshfallCore extends JavaPlugin {
     private NpcManager npcs;
     private PvpManager pvp;
     private CueRunner cues;
+    private AshfallMenu menu;
 
     @Override
     public void onEnable() {
@@ -46,6 +47,8 @@ public final class AshfallCore extends JavaPlugin {
         getServer().getPluginManager().registerEvents(pvp, this);
         cues = new CueRunner(this);
         cues.ensureFolder();
+        menu = new AshfallMenu(npcs, cues, pvp);
+        getServer().getPluginManager().registerEvents(menu, this);
         getLogger().info("AshfallCore enabled. Regions folder: " + regionDir.getPath());
     }
 
@@ -86,10 +89,26 @@ public final class AshfallCore extends JavaPlugin {
             case "cue" -> {
                 return cues.handleCommand(sender, args);
             }
+            case "ash" -> {
+                return handleAsh(sender, args);
+            }
             default -> {
                 return false;
             }
         }
+    }
+
+    private boolean handleAsh(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("Only players can open the Ashfall menu.");
+            return true;
+        }
+        if (args.length == 0 || args[0].equalsIgnoreCase("menu")) {
+            menu.open(player);
+            return true;
+        }
+        sender.sendMessage("Usage: /ash [menu]");
+        return true;
     }
 
     private boolean handleRegion(CommandSender sender, String[] args) {

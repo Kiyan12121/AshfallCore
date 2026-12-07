@@ -57,6 +57,23 @@ public final class CueRunner {
         running = false;
     }
 
+    /** Cue names, sorted, for menus. */
+    public List<String> names() {
+        List<String> names = new ArrayList<>();
+        String[] files = cueDir.list((dir, name) -> name.endsWith(".txt"));
+        if (files != null) {
+            for (String file : files) {
+                names.add(file.substring(0, file.length() - 4));
+            }
+        }
+        java.util.Collections.sort(names);
+        return names;
+    }
+
+    public boolean isRunning() {
+        return running;
+    }
+
     // ----- commands -----
 
     public boolean handleCommand(CommandSender sender, String[] args) {

@@ -48,6 +48,14 @@ commands:
       /duel end
     permission: ashfall.duel
     permission-message: You need ashfall.duel to do that.
+  cue:
+    description: Play a timed cue file of server commands for a scene.
+    usage: |
+      /cue play <name>
+      /cue stop
+      /cue list
+    permission: ashfall.scene
+    permission-message: You need ashfall.scene to do that.
   fake:
     description: Broadcast scripted join, leave, death or queue messages.
     usage: |

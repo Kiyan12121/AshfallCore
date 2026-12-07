@@ -30,6 +30,7 @@ public final class AshfallCore extends JavaPlugin {
     private BuildModeManager buildModes;
     private NpcManager npcs;
     private PvpManager pvp;
+    private CueRunner cues;
 
     @Override
     public void onEnable() {
@@ -43,11 +44,16 @@ public final class AshfallCore extends JavaPlugin {
         npcs.load();
         pvp = new PvpManager();
         getServer().getPluginManager().registerEvents(pvp, this);
+        cues = new CueRunner(this);
+        cues.ensureFolder();
         getLogger().info("AshfallCore enabled. Regions folder: " + regionDir.getPath());
     }
 
     @Override
     public void onDisable() {
+        if (cues != null) {
+            cues.stop();
+        }
         if (npcs != null) {
             npcs.shutdown();
         }
@@ -76,6 +82,9 @@ public final class AshfallCore extends JavaPlugin {
             }
             case "duel" -> {
                 return pvp.handleDuel(sender, args);
+            }
+            case "cue" -> {
+                return cues.handleCommand(sender, args);
             }
             default -> {
                 return false;

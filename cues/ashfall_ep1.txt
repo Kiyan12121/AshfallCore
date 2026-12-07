@@ -1,0 +1,116 @@
+# ASHFALL SMP, Episode 1 ("Ashfall") cue file
+#
+# SETUP (do once, before recording; these are not in the cue):
+#   1. Build the burnt spawn and the cave in creative, then /region save ash_spawn and ash_cave.
+#   2. Create the NPCs and give each a route with /npc addpoint:
+#        /npc create Dex <skin>      (PLAYER 1, the bow)
+#        /npc create Sol <skin>      (PLAYER 2, the sword)
+#        /npc create Ghost <skin>    (the invisible rescuer, skin optional)
+#   3. Put these four lines in the cave before each take:
+#        /region restore ash_cave
+#        /npc spawn Dex   /npc spawn Sol   /npc spawn Ghost
+#   4. Start the cue as the player you're filming: /cue play ashfall_ep1
+#
+# Each "wait" is a pause in seconds. {player} is replaced with your name.
+# CAMERA, SFX and V.O. lines from the script are not in this file:
+# film those as separate shots and voice them yourself.
+
+# ---- COLD OPEN (0:00 to 1:30) ----
+cmd time set midnight
+cmd weather thunder
+cmd title {player} times 10 80 30
+cmd playsound minecraft:entity.lightning_bolt.thunder master {player}
+wait 3
+npc say Dex Okay, what's left of this place?
+wait 4
+cmd title {player} title {"text":"ASHFALL SMP","color":"red","bold":true}
+cmd playsound minecraft:entity.wither.spawn master {player}
+wait 5
+cmd title {player} clear
+
+# ---- ACT 1: THE CLIMB (1:30 to 5:30) ----
+cmd time set day
+wait 20
+cmd give {player} minecraft:diamond 8
+wait 20
+cmd give {player} minecraft:diamond_axe
+wait 10
+cmd playsound minecraft:entity.experience_orb.pickup master {player}
+wait 10
+cmd give {player} minecraft:diamond_helmet
+cmd give {player} minecraft:diamond_chestplate
+cmd give {player} minecraft:diamond_leggings
+cmd give {player} minecraft:diamond_boots
+
+# ---- ACT 2: THE CAVE (5:30 to 9:30) ----
+# Pvp is on for the fight, off again for the rest of the act.
+wait 30
+npc walk Dex
+npc walk Sol
+npc say Dex Yo, look at this. Someone's been here.
+wait 4
+npc say Sol Recently. There's a crafting table right there.
+wait 6
+npc say Sol Dropped block. It hasn't despawned yet. Someone was here not long ago.
+wait 8
+npc say Dex Did you hear that?
+wait 6
+pvp on
+npc say Dex Get him!
+wait 4
+execute as {player} at @s run fill ~-1 ~ ~-1 ~1 ~2 ~1 minecraft:cobweb hollow
+cmd title {player} subtitle {"text":"Trapped","color":"gray"}
+wait 6
+npc say Sol Only way we let you go is if you drop all your loot and armour.
+wait 8
+npc say Sol Your choice.
+pvp off
+
+# ---- ACT 3: THE RESCUE (9:30 to 13:30) ----
+wait 6
+cmd effect give Ghost minecraft:invisibility 600 0 true
+cmd playsound minecraft:entity.arrow.hit_player master {player}
+npc say Ghost What the...?
+wait 3
+fake death Dex was slain by Ghost
+fake leave Dex
+wait 3
+npc say Sol Yo, hold on. Yo, I'm sorry. I won't ever hunt this guy down again, I promise!
+wait 4
+fake death Sol was slain by Ghost
+fake leave Sol
+wait 4
+npc say Ghost You okay?
+wait 5
+npc say Ghost No one you need to know about.
+wait 6
+cmd give {player} minecraft:netherite_helmet
+cmd give {player} minecraft:gold_ingot 32
+npc say Ghost Here. Take their armour and stuff.
+wait 6
+npc say Ghost Yeah. You look like you need it more.
+
+# ---- ACT 4: THE ROAD (13:30 to 18:00) ----
+cmd time set 6000
+wait 20
+npc walk Ghost
+wait 25
+npc say Ghost That's the spawn city. The old one, before the grief. Most people don't go there anymore.
+wait 10
+npc say Ghost Too many people think it's already empty.
+wait 20
+npc stop Ghost
+
+# ---- ACT 5: THE OUTRO (18:00 to 20:00) ----
+cmd time set midnight
+cmd weather clear
+wait 10
+npc walk Ghost
+wait 6
+npc say Ghost I will see you again one day.
+wait 6
+npc stop Ghost
+fake leave Ghost
+wait 4
+cmd title {player} times 20 120 40
+cmd title {player} subtitle {"text":"To be continued.","color":"white"}

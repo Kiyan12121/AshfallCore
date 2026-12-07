@@ -34,6 +34,20 @@ commands:
       /npc list
     permission: ashfall.scene
     permission-message: You need ashfall.scene to do that.
+  pvp:
+    description: Turn server-wide PvP on or off.
+    usage: /pvp <on|off|status>
+    permission: ashfall.scene
+    permission-message: You need ashfall.scene to do that.
+  duel:
+    description: Challenge a player to a one-on-one duel.
+    usage: |
+      /duel <player>
+      /duel accept
+      /duel deny
+      /duel end
+    permission: ashfall.duel
+    permission-message: You need ashfall.duel to do that.
   fake:
     description: Broadcast scripted join, leave, death or queue messages.
     usage: |
@@ -48,5 +62,8 @@ permissions:
     description: Use /region save and /region restore.
     default: op
   ashfall.scene:
-    description: Use the scene tools (fillrandom, buildmode, fake).
+    description: Use the scene tools (fillrandom, buildmode, fake, npc, pvp).
     default: op
+  ashfall.duel:
+    description: Challenge other players to duels.
+    default: true

@@ -236,7 +236,7 @@ public final class NpcManager {
     private void spawn(ScriptNpc npc, Location at) {
         World world = at.getWorld();
         Mannequin m = world.spawn(at, Mannequin.class);
-        m.setProfile(ResolvableProfile.resolvableProfile(Bukkit.createPlayerProfile(npc.skin)));
+        m.setProfile(ResolvableProfile.resolvableProfile().name(npc.skin).build());
         m.setImmovable(true);
         npc.entityId = m.getUniqueId();
     }

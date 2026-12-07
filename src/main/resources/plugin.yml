@@ -1,0 +1,52 @@
+name: AshfallCore
+version: 0.1.0
+main: dev.ashfall.core.AshfallCore
+api-version: "1.21"
+description: Scene tools for scripted Ashfall SMP episodes.
+commands:
+  region:
+    description: Save or restore a block region for retakes.
+    usage: |
+      /region save <name> <x1> <y1> <z1> <x2> <y2> <z2>
+      /region restore <name>
+    permission: ashfall.region
+    permission-message: You need ashfall.region to do that.
+  fillrandom:
+    description: Fill a box with a random mix of blocks.
+    usage: /fillrandom <x1> <y1> <z1> <x2> <y2> <z2> <MATERIAL,MATERIAL,...>
+    permission: ashfall.scene
+    permission-message: You need ashfall.scene to do that.
+  buildmode:
+    description: Restrict a player to only building or only breaking.
+    usage: /buildmode <build|break|off> [player]
+    permission: ashfall.scene
+    permission-message: You need ashfall.scene to do that.
+  npc:
+    description: Create, spawn, walk and talk with script NPCs.
+    usage: |
+      /npc create <id> <skin>
+      /npc spawn <id>
+      /npc addpoint <id>
+      /npc walk <id>
+      /npc stop <id>
+      /npc say <id> <message>
+      /npc remove <id>
+      /npc list
+    permission: ashfall.scene
+    permission-message: You need ashfall.scene to do that.
+  fake:
+    description: Broadcast scripted join, leave, death or queue messages.
+    usage: |
+      /fake join <name>
+      /fake leave <name>
+      /fake death <name> <message>
+      /fake queue <name> <position>
+    permission: ashfall.scene
+    permission-message: You need ashfall.scene to do that.
+permissions:
+  ashfall.region:
+    description: Use /region save and /region restore.
+    default: op
+  ashfall.scene:
+    description: Use the scene tools (fillrandom, buildmode, fake).
+    default: op
